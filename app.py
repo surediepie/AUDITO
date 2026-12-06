@@ -1,18 +1,3 @@
-"""
-AUDITO - AI voice-deepfake screening for citizen safety.
-
-Pipeline
-  upload / microphone
-    -> FFmpeg decode (native + 16 kHz mono)
-    -> SHA-256 of the original file
-    -> sliding-window inference with one or more pretrained audio classifiers
-    -> separate, informational signal indicators (never used to inflate the score)
-    -> verdict (Likely AI-generated / Likely genuine / Inconclusive)
-    -> result card, waveform + spectrogram + per-window plot, PDF report
-
-Scores are model outputs, not calibrated probabilities, and Audito is a screening aid,
-not legal or forensic proof.
-"""
 
 import hashlib
 import html
@@ -24,6 +9,9 @@ import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+
+# Must be imported before torch or any library that may initialize CUDA.
+import spaces
 
 # --- Defensive patch for gradio_client schema parsing on boolean properties ---
 import gradio_client.utils as client_utils
@@ -116,7 +104,7 @@ def resolve_labels(id2label):
 def load_detector(model_id, required):
     print(f"[AUDITO] Loading classifier ({model_id})...", flush=True)
     try:
-        pipe = pipeline("audio-classification", model=model_id, device=-1)
+        pipe = pipeline("audio-classification", model=model_id, device="cuda")
     except Exception as exc:  # noqa: BLE001
         if required:
             raise
@@ -129,11 +117,6 @@ def load_detector(model_id, required):
     if not fake and not real:
         print(f"[AUDITO] WARNING: could not interpret labels of {model_id}; it will be ignored.", flush=True)
         return None
-    try:  # warm-up so the first user request is fast
-        rng = np.random.default_rng(0)
-        pipe({"raw": (rng.standard_normal(SR) * 0.01).astype(np.float32), "sampling_rate": SR}, top_k=None)
-    except Exception:  # noqa: BLE001
-        pass
     return {"id": model_id, "pipe": pipe, "fake": fake, "real": real}
 
 
@@ -731,6 +714,7 @@ def purge_old_reports(max_age=3600):
 # ---------------------------------------------------------------------------
 # Main analysis
 # ---------------------------------------------------------------------------
+@spaces.GPU(duration=120)
 def analyze(audio_file, history=None, progress=gr.Progress()):
     if not audio_file:
         raise gr.Error("Add a recording or use the microphone first.")
@@ -1121,6 +1105,7 @@ with gr.Blocks(**blocks_kwargs) as demo:
     )
 
 if __name__ == "__main__":
+    # Hugging Face Gradio Spaces supplies the host/port environment.
     is_docker = os.path.exists("/.dockerenv")
     host = "0.0.0.0" if is_docker else "127.0.0.1"
 
