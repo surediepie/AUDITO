@@ -1108,8 +1108,8 @@ with gr.Blocks(**blocks_kwargs) as demo:
             probabilities. The SHA-256 value shows whether a file changed after analysis; it does not show the file is genuine.
             An AI screening result cannot establish identity, intent, corruption, or whether a recording is genuine.
 
-            **Built by Priyam Kumar**  
-            [LinkedIn]({LINKEDIN_URL}) &middot; [GitHub]({GITHUB_URL})
+            **Built by Team HeisenBugs**  
+            [LinkedIn]({https://www.linkedin.com/in/priyam-kumar-7b674b2b4?utm_source=share_via&utm_content=profile&utm_medium=member_android}) &middot; [GitHub]({https://github.com/surediepie/AUDITO})
             """)
 
     analyze_button.click(
